@@ -133,7 +133,6 @@ static struct model
 {
     struct strpool str;
     char const *config;
-    void (*term)(int);
     int i2cd;
     struct
     {
@@ -179,10 +178,10 @@ static struct model
     _Bool verbose;
     _Bool get;
     _Bool set;
+    _Bool run;
 } hat = {
     .str = STRPOOL_INIT,
     .config = HAT_CONFIG,
-    .term = NULL,
     .i2cd = 0,
     .cpu = {.temp = 0, .idle = 0, .total = 0, .usage = 0},
     .led = {
@@ -210,6 +209,7 @@ static struct model
     .verbose = false,
     .get = false,
     .set = false,
+    .run = true,
 };
 
 static unsigned int byte_parse(uint8_t *ptr, size_t num, char *text)
@@ -874,8 +874,8 @@ static void hat_exit(void)
 
 static void hat_term(int sig)
 {
-    hat_exit();
-    hat.term(sig);
+    hat.run = false;
+    (void)sig;
 }
 
 int main(int argc, char *argv[])
@@ -921,11 +921,12 @@ int main(int argc, char *argv[])
         }
     }
 
-    hat.term = signal(SIGTERM, hat_term);
+    signal(SIGTERM, hat_term);
+    signal(SIGINT, hat_term);
     atexit(hat_exit);
     hat_load();
 
-    for (hat_init();; sleep(1))
+    for (hat_init(); hat.run; sleep(1))
     {
         timeslice_tick();
         timeslice_exec();
